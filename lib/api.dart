@@ -107,15 +107,46 @@ class Api {
   static Future<void> register({
     required String firstName,
     required String lastName,
+    required String email,
     required String login,
     required String password,
   }) async {
     await request('/users', method: 'POST', body: {
       'firstName': firstName,
       'lastName': lastName,
+      'email': email,
       'login': login,
       'password': password,
     });
+  }
+
+  /// Emails a password reset link. Same answer whether or not the account exists.
+  static Future<String> forgotPassword(String email) async {
+    final data = await request('/auth/forgot-password', method: 'POST', body: {'email': email});
+    return data is Map && data['message'] != null
+        ? '${data['message']}'
+        : 'If an account exists for that email, a reset link has been sent.';
+  }
+
+  /// [linkOrToken] may be the whole link from the email or just its token.
+  static Future<void> resetPassword(String linkOrToken, String password) async {
+    await request('/auth/reset-password', method: 'POST', body: {
+      'token': extractToken(linkOrToken),
+      'password': password,
+    });
+  }
+
+  /// Verifies an email address from the link (or token) in the verification email.
+  static Future<String> verifyEmail(String linkOrToken) async {
+    final token = Uri.encodeQueryComponent(extractToken(linkOrToken));
+    final data = await request('/auth/verify-email?token=$token');
+    return data is Map && data['message'] != null ? '${data['message']}' : 'Email verified. You can now log in.';
+  }
+
+  static String extractToken(String linkOrToken) {
+    final s = linkOrToken.trim();
+    final uri = Uri.tryParse(s);
+    return uri?.queryParameters['token'] ?? s;
   }
 
   static Future<void> login(String login, String password) async {
